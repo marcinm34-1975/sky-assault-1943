@@ -1,0 +1,423 @@
+<!DOCTYPE html>
+
+<html lang="pl">
+
+<head>
+
+<meta charset="UTF-8">
+
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+
+<title>SKY ASSAULT 1943</title>
+
+<style>
+
+*{box-sizing:border-box}
+
+html,body{
+
+ margin:0;width:100%;height:100%;
+
+ overflow:hidden;background:#020918;
+
+ touch-action:none;
+
+}
+
+canvas{
+
+ display:block;width:100vw;height:100dvh;
+
+ touch-action:none;
+
+}
+
+</style>
+
+</head>
+
+<body>
+
+<canvas id="game"></canvas>
+
+<script>
+
+const canvas=document.getElementById("game");
+
+const ctx=canvas.getContext("2d");
+
+let W,H,player;
+
+let enemies=[],bullets=[],enemyShots=[],particles=[];
+
+let score=0,lives=3,level=1;
+
+let playing=false,last=0,spawn=0;
+
+let pointer=null,keys={};
+
+function resize(){
+
+ W=canvas.width=innerWidth*devicePixelRatio;
+
+ H=canvas.height=innerHeight*devicePixelRatio;
+
+}
+
+addEventListener("resize",resize);
+
+resize();
+
+function reset(){
+
+ score=0;lives=3;level=1;
+
+ enemies=[];bullets=[];
+
+ enemyShots=[];particles=[];
+
+ player={x:W/2,y:H*.82};
+
+ playing=true;last=0;spawn=0;
+
+}
+
+function plane(x,y,s,color){
+
+ ctx.save();
+
+ ctx.translate(x,y);
+
+ ctx.scale(s,s);
+
+ ctx.fillStyle=color;
+
+ ctx.beginPath();
+
+ ctx.moveTo(0,-25);
+
+ ctx.lineTo(9,-5);
+
+ ctx.lineTo(26,12);
+
+ ctx.lineTo(25,17);
+
+ ctx.lineTo(7,12);
+
+ ctx.lineTo(5,25);
+
+ ctx.lineTo(-5,25);
+
+ ctx.lineTo(-7,12);
+
+ ctx.lineTo(-25,17);
+
+ ctx.lineTo(-26,12);
+
+ ctx.lineTo(-9,-5);
+
+ ctx.closePath();
+
+ ctx.fill();
+
+ ctx.fillStyle="#bceaff";
+
+ ctx.fillRect(-3,-8,6,13);
+
+ ctx.restore();
+
+}
+
+function burst(x,y,color){
+
+ for(let i=0;i<18;i++){
+
+  particles.push({
+
+   x,y,
+
+   vx:(Math.random()-.5)*7,
+
+   vy:(Math.random()-.5)*7,
+
+   life:35,color
+
+  });
+
+ }
+
+}function shoot(){
+
+ bullets.push({
+
+  x:player.x,
+
+  y:player.y-28
+
+ });
+
+}
+
+function update(dt){
+
+ if(!playing)return;
+
+ const speed=7*devicePixelRatio;
+
+ if(keys.ArrowLeft)player.x-=speed*dt;
+
+ if(keys.ArrowRight)player.x+=speed*dt;
+
+ if(keys.ArrowUp)player.y-=speed*dt;
+
+ if(keys.ArrowDown)player.y+=speed*dt;
+
+ if(pointer){
+
+  player.x=pointer.x;
+
+  player.y=pointer.y;
+
+ }
+
+ player.x=Math.max(30,Math.min(W-30,player.x));
+
+ player.y=Math.max(40,Math.min(H-45,player.y));
+
+ spawn-=dt;
+
+ if(spawn<=0){
+
+  enemies.push({
+
+   x:Math.random()*(W-70)+35,
+
+   y:-40,
+
+   speed:(2+level*.35)*devicePixelRatio
+
+  });
+
+  spawn=Math.max(18,65-level*4);
+
+ }
+
+ if(Math.random()<.035)shoot();
+
+ bullets.forEach(b=>{
+
+  b.y-=12*devicePixelRatio*dt;
+
+ });
+
+ enemies.forEach(e=>{
+
+  e.y+=e.speed*dt;
+
+  e.x+=Math.sin(e.y*.012)*1.5*devicePixelRatio*dt;
+
+ });
+
+ for(let i=bullets.length-1;i>=0;i--){
+
+  let b=bullets[i];
+
+  for(let j=enemies.length-1;j>=0;j--){
+
+   let e=enemies[j];
+
+   if(Math.hypot(b.x-e.x,b.y-e.y)<24*devicePixelRatio){
+
+    enemies.splice(j,1);
+
+    bullets.splice(i,1);
+
+    burst(e.x,e.y,"#ffb347");
+
+    score+=100;
+
+    break;
+
+   }
+
+  }
+
+ }
+
+ enemies=enemies.filter(e=>{
+
+  if(e.y>H){
+
+   lives--;
+
+   if(lives<=0)playing=false;
+
+   return false;
+
+  }
+
+  return true;
+
+ });
+
+ level=1+Math.floor(score/1500);
+
+ particles.forEach(p=>{
+
+  p.x+=p.vx*dt;
+
+  p.y+=p.vy*dt;
+
+  p.life-=dt;
+
+ });
+
+ particles=particles.filter(p=>p.life>0);
+
+ bullets=bullets.filter(b=>b.y>-function draw(){
+
+ ctx.fillStyle="#06172d";
+
+ ctx.fillRect(0,0,W,H);
+
+ for(let i=0;i<100;i++){
+
+  let x=(i*173)%W;
+
+  let y=(i*311+Date.now()*.025)%H;
+
+  ctx.fillStyle="rgba(170,215,255,.55)";
+
+  ctx.fillRect(x,y,2*devicePixelRatio,2*devicePixelRatio);
+
+ }
+
+ enemies.forEach(e=>{
+
+  plane(e.x,e.y,devicePixelRatio,"#e85b43");
+
+ });
+
+ if(player){
+
+  plane(player.x,player.y,devicePixelRatio,"#4bd9ff");
+
+ }
+
+ bullets.forEach(b=>{
+
+  ctx.fillStyle="#ffe76b";
+
+  ctx.fillRect(b.x-2,b.y-10,4,16);
+
+ });
+
+ particles.forEach(p=>{
+
+  ctx.globalAlpha=Math.max(0,p.life/35);
+
+  ctx.fillStyle=p.color;
+
+  ctx.fillRect(p.x,p.y,5,5);
+
+ });
+
+ ctx.globalAlpha=1;
+
+ ctx.fillStyle="white";
+
+ ctx.font=`bold ${18*devicePixelRatio}px Arial`;
+
+ ctx.fillText("SCORE "+score,15,30*devicePixelRatio);
+
+ ctx.fillText("LIVES "+lives,15,55*devicePixelRatio);
+
+ ctx.fillText("LEVEL "+level,W-120,30*devicePixelRatio);
+
+ if(!playing){
+
+  ctx.textAlign="center";
+
+  ctx.font=`bold ${30*devicePixelRatio}px Arial`;
+
+  ctx.fillText("SKY ASSAULT 1943",W/2,H*.42);
+
+  ctx.font=`${17*devicePixelRatio}px Arial`;
+
+  ctx.fillText("DOTKNIJ EKRANU ABY ROZPOCZĄĆ",W/2,H*.52);
+
+  ctx.textAlign="left";
+
+ }
+
+}
+
+function loop(t){
+
+ let dt=Math.min((t-last)/16.67||1,2);
+
+ last=t;
+
+ update(dt);
+
+ draw();
+
+ requestAnimationFrame(loop);
+
+}
+
+canvas.addEventListener("pointerdown",e=>{
+
+ if(!playing){
+
+  reset();
+
+  return;
+
+ }
+
+ pointer={
+
+  x:e.clientX*devicePixelRatio,
+
+  y:e.clientY*devicePixelRatio
+
+ };
+
+ shoot();
+
+});
+
+canvas.addEventListener("pointermove",e=>{
+
+ if(e.buttons||e.pressure>0){
+
+  pointer={
+
+   x:e.clientX*devicePixelRatio,
+
+   y:e.clientY*devicePixelRatio
+
+  };
+
+ }
+
+});
+
+canvas.addEventListener("pointerup",()=>pointer=null);
+
+canvas.addEventListener("pointercancel",()=>pointer=null);
+
+addEventListener("keydown",e=>keys[e.key]=true);
+
+addEventListener("keyup",e=>keys[e.key]=false);
+
+draw();
+
+requestAnimationFrame(loop);
+
+</script>
+
+</body>
+
+</html>
